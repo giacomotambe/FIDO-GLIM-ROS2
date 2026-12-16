@@ -142,6 +142,9 @@ private:
 
   std::shared_ptr<glim::WallFilter>               wall_filter;
   std::shared_ptr<glim::AsyncDynamicObjectRejection> dynamic_object_rejection;
+  // frame_id of the input clouds, for the static clouds published from the rejection thread
+  // (written once, before the first frame is queued for the rejection).
+  std::string rejection_frame_id_;
 
   std::shared_ptr<glim::WallBBoxRegistry> wall_bbox_registry_;
   std::shared_ptr<glim::DynamicClusterExtractor> cluster_extractor;
@@ -159,6 +162,19 @@ private:
   struct KfImuData { Eigen::Vector3d acc; Eigen::Vector3d gyro; double dt; };
   std::mutex              kf_imu_mutex_;
   std::deque<KfImuData>   kf_imu_queue_;
+
+  // ---------------------------------------------------------------------------
+  // Optional ground-truth pose override (diagnostic tool): when
+  // "gt_pose_override_file" is set, timer_callback() feeds the nearest-timestamp
+  // GT pose (TUM: t x y z qx qy qz qw, any rigid-body-fixed frame — only
+  // consecutive-frame deltas matter downstream) into pose_kalman_filter->update()
+  // instead of the odometry module's own T_world_imu estimate. Isolates whether
+  // dynamic-rejection precision is limited by ego-motion noise vs. the rejection
+  // algorithm itself. Does not touch odometry_estimation's own output (published
+  // odom topics still reflect the real estimator).
+  // ---------------------------------------------------------------------------
+  std::vector<std::pair<double, Eigen::Isometry3d>> gt_poses_;
+  bool find_gt_pose(double stamp, Eigen::Isometry3d& out) const;
 
   // ---------------------------------------------------------------------------
   // Config / flags
